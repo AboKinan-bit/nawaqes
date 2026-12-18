@@ -172,7 +172,7 @@ textarea{min-height:180px;resize:vertical;line-height:1.7}
  <button id="bSch"><svg class="hi c-sch" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>مواعيد الطلب</button>
  <button id="bTheme" aria-label="الوضع الفاتح أو الداكن" title="فاتح / داكن"></button>
  <button id="bBak"><svg class="hi c-bak" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>نسخة احتياطية</button>
- <button id="bOut" onclick="fbLogout()" title="تسجيل خروج">خروج</button>
+ <button id="bAcc" title="الحساب وكلمة السر"><svg class="hi c-mgr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>الحساب</button>
  <button id="bMgr"><svg class="hi c-mgr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>الأقسام والمستودعات</button>
 </header>
 <div id="banner"></div>
@@ -187,6 +187,7 @@ textarea{min-height:180px;resize:vertical;line-height:1.7}
  <label class="note" style="display:grid;gap:4px">كلمة السر<input id="lgP" name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
  <label class="rem"><input type="checkbox" id="lgR" checked>خليني مسجّل دخول على هالجهاز</label>
  <p class="err" id="lgX"></p><button class="p" id="lgB" type="submit">دخول</button>
+ <button type="button" class="t" id="lgF2" style="justify-self:center;font-weight:500">نسيت كلمة السر؟</button>
 </form></div>
 <script>
 window.fbReady=new Promise((res,rej)=>{
@@ -205,7 +206,11 @@ window.fbReady=new Promise((res,rej)=>{
    else{if(started){location.reload();return}L.hidden=false;
     if(await fillSaved()&&localStorage.getItem('nwqOut')!=='1'){F.requestSubmit()}else setTimeout(()=>document.getElementById('lgE').focus(),50)}
   });
-  F.onsubmit=async e=>{e.preventDefault();X.textContent='';B.disabled=true;B.textContent='عم يفوت…';
+  document.getElementById('lgF2').onclick=async()=>{const em=document.getElementById('lgE').value.trim();
+   if(!em){X.textContent='اكتب إيميلك فوق أول، وبعدين اكبس "نسيت كلمة السر؟"';document.getElementById('lgE').focus();return}
+   try{await firebase.auth().sendPasswordResetEmail(em);X.style.color='var(--pri)';X.textContent='إذا الإيميل مسجّل، رح يوصلك عليه رابط لتغيير كلمة السر. شوف كمان بالـ Spam.'}
+   catch(err){X.style.color='';X.textContent=(err&&err.code||'').includes('network')?'ما في اتصال، تأكد من النت والـ VPN':'ما قدرت أبعت الرابط ('+(err&&err.code||'?')+')'}};
+  F.onsubmit=async e=>{e.preventDefault();X.style.color='';X.textContent='';B.disabled=true;B.textContent='عم يفوت…';
    try{const rem=document.getElementById('lgR').checked;
     await firebase.auth().setPersistence(rem?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);
     await firebase.auth().signInWithEmailAndPassword(document.getElementById('lgE').value.trim(),document.getElementById('lgP').value);
@@ -215,7 +220,7 @@ window.fbReady=new Promise((res,rej)=>{
    finally{B.disabled=false;B.textContent='دخول'}};
  }catch(e){rej(e)}
 });
-window.fbLogout=()=>{if(confirm('بدك تطلع من الحساب على هالجهاز؟')){try{localStorage.setItem('nwqOut','1');navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess()}catch(e){}firebase.auth().signOut()}};
+window.fbLogout=()=>{if(confirm('بدك تطلع من الحساب على هالجهاز؟\nرح تحتاج الإيميل وكلمة السر لترجع تفوت.')){try{localStorage.setItem('nwqOut','1');navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess()}catch(e){}firebase.auth().signOut()}};
 /* sync light */
 window.syncSt={pend:0,cache:true,online:navigator.onLine};
 window.syncDraw=()=>{const el=document.getElementById('sync');if(!el)return;const s=syncSt;let k,t;
@@ -662,6 +667,26 @@ function ready(){if(loaded)return;loaded=true;if(!S.get(cur))cur=secs().find(s=>
 function goLocal(msg){if(db)return;local=true;try{const j=JSON.parse(localStorage.getItem('nwq')||'null');if(j){j.s.forEach(s=>S.set(s.id,s));j.i.forEach(x=>I.set(x.id,x));(j.w||[]).forEach(x=>W.set(x.id,x));(j.m||[]).forEach(x=>N.set(x.id,x))}}catch(e){}
  $('banner').innerHTML=`<div class="banner">${esc(msg)}</div>`;ready()}
 try{$('sync').onclick=()=>toast($('sync').title||'')}catch(e){}
+$('bAcc').onclick=()=>{const u=firebase.auth().currentUser;
+ dialog('الحساب',`<p style="margin:0">مسجّل دخول بـ <b dir="ltr">${esc(u&&u.email||'')}</b></p>
+ <div class="grp" style="margin:6px 0 0">تغيير كلمة السر</div>
+ <form id="pwF" class="db" style="padding:0" autocomplete="on"><input type="email" name="email" autocomplete="username" value="${esc(u&&u.email||'')}" hidden>
+ <label>كلمة السر الحالية<input id="pw0" type="password" autocomplete="current-password" required dir="ltr"></label>
+ <label>كلمة السر الجديدة (6 أحرف أو أكتر)<input id="pw1" type="password" autocomplete="new-password" minlength="6" required dir="ltr"></label>
+ <label>عيد كلمة السر الجديدة<input id="pw2" type="password" autocomplete="new-password" minlength="6" required dir="ltr"></label>
+ <p class="note" id="pwX" style="margin:0;color:var(--bad)"></p><div class="acts"><button class="p" id="pwB">غيّر كلمة السر</button></div></form>
+ <div class="grp" style="margin:10px 0 0">تسجيل الخروج</div>
+ <p class="note" style="margin:0">بيطلعك من الحساب على هالجهاز بس. النواقص ما بتتأثر.</p><div class="acts"><button id="acOut">خروج من الحساب</button></div>`,b=>{
+  b.querySelector('#acOut').onclick=()=>{closeD();fbLogout()};
+  b.querySelector('#pwF').onsubmit=async e=>{e.preventDefault();const X=b.querySelector('#pwX'),B=b.querySelector('#pwB'),p0=b.querySelector('#pw0').value,p1=b.querySelector('#pw1').value,p2=b.querySelector('#pw2').value;X.textContent='';
+   if(p1!==p2){X.textContent='كلمتين السر الجداد مو متطابقين';return}if(p1===p0){X.textContent='كلمة السر الجديدة نفس القديمة';return}
+   if(!navigator.onLine){X.textContent='بدها نت لتتغير كلمة السر';return}
+   B.disabled=true;B.textContent='عم يغيّر…';
+   try{const cu=firebase.auth().currentUser;await cu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(cu.email,p0));await cu.updatePassword(p1);
+    if(window.PasswordCredential&&navigator.credentials){try{await navigator.credentials.store(new PasswordCredential({id:cu.email,password:p1,name:'نواقص الصيدلية'}))}catch(_){}}
+    closeD();toast('تغيّرت كلمة السر')}
+   catch(err){const c=err&&err.code||'';X.textContent=/wrong|invalid/.test(c)?'كلمة السر الحالية غلط':c.includes('weak')?'كلمة السر الجديدة ضعيفة، خليها أطول':c.includes('too-many')?'محاولات كتير، استنى شوي':c.includes('network')?'ما في اتصال، تأكد من النت والـ VPN':'ما زبط ('+c+')'}
+   finally{B.disabled=false;B.textContent='غيّر كلمة السر'}}})};
 (async()=>{let timer;
  try{db=await window.fbReady}catch(e){db=null}
  timer=setTimeout(()=>{if(!loaded){const u=firebase.auth().currentUser;$('banner').innerHTML='<div class="banner">النواقص عم تتأخر لتوصل. تأكد من النت والـ VPN.<br><small dir="ltr">'+esc([location.protocol,u?'auth:'+u.uid.slice(0,5):'noauth',navigator.onLine?'online':'offline',fbDiag.err,fbDiag.st.join(',')||'nosnap'].join(' | '))+'</small></div>'}},15000);

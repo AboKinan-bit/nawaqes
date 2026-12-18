@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f5f8f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>نواقص الصيدلية</title>
 <script>try{document.documentElement.dataset.mode=localStorage.getItem('nwqMode')||'light'}catch(e){document.documentElement.dataset.mode='light'}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +19,12 @@
 <style>
 #login{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:20px}
 #login[hidden]{display:none}
+.sync{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none;background:#9aa5b1;cursor:pointer;margin-inline-start:4px;transition:background .3s,box-shadow .3s}
+.sync.ok{background:#22c55e;box-shadow:0 0 0 3px #22c55e33,0 0 8px #22c55e}
+.sync.wait{background:#facc15;box-shadow:0 0 0 3px #facc1533,0 0 8px #facc15;animation:syncp 1s ease-in-out infinite}
+.sync.off{background:#ef4444;box-shadow:0 0 0 3px #ef444433,0 0 8px #ef4444}
+@keyframes syncp{50%{opacity:.45}}
+#login .rem{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}#login .rem input{width:20px;min-height:0;height:20px;accent-color:var(--pri)}
 #login form{width:min(380px,100%);display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
 #login h2{font-size:24px;color:var(--pri)}#login .err{color:var(--bad);font-size:14px;min-height:1.4em;margin:0}
 </style>
@@ -152,7 +164,7 @@ textarea{min-height:180px;resize:vertical;line-height:1.7}
 </head>
 <body>
 <header>
- <h1><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="9" y="2" width="8" height="22" rx="2" fill="currentColor"/><rect x="2" y="9" width="22" height="8" rx="2" fill="currentColor"/></svg>نواقص الصيدلية</h1>
+ <h1><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="9" y="2" width="8" height="22" rx="2" fill="currentColor"/><rect x="2" y="9" width="22" height="8" rx="2" fill="currentColor"/></svg>نواقص الصيدلية<span id="sync" class="sync" role="status" aria-label="حالة المزامنة"></span></h1>
  <input class="srch" id="q" type="search" placeholder="ابحث عن دوا أو شركة…" autocomplete="off">
  <button id="bQuick" class="qadd"><svg class="hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ناقص جديد</button>
  <button id="bInv"><svg class="hi c-inv" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/></svg>فرق جرد</button>
@@ -171,8 +183,9 @@ textarea{min-height:180px;resize:vertical;line-height:1.7}
 
 <div id="login" hidden><form id="lgF" autocomplete="on">
  <h2>نواقص الصيدلية</h2><p class="note" style="margin:0">سجّل دخول لتفتح النواقص.</p>
- <label class="note" style="display:grid;gap:4px">الإيميل<input id="lgE" type="email" autocomplete="username" required dir="ltr"></label>
- <label class="note" style="display:grid;gap:4px">كلمة السر<input id="lgP" type="password" autocomplete="current-password" required dir="ltr"></label>
+ <label class="note" style="display:grid;gap:4px">الإيميل<input id="lgE" name="email" type="email" autocomplete="username" required dir="ltr"></label>
+ <label class="note" style="display:grid;gap:4px">كلمة السر<input id="lgP" name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
+ <label class="rem"><input type="checkbox" id="lgR" checked>خليني مسجّل دخول على هالجهاز</label>
  <p class="err" id="lgX"></p><button class="p" id="lgB" type="submit">دخول</button>
 </form></div>
 <script>
@@ -185,17 +198,32 @@ window.fbReady=new Promise((res,rej)=>{
   if(location.protocol!=='file:'){try{fs.enablePersistence({synchronizeTabs:true}).catch(e=>fbDiag.st.push('pers:'+e.code))}catch(e){}}
   const L=document.getElementById('login'),F=document.getElementById('lgF'),X=document.getElementById('lgX'),B=document.getElementById('lgB');
   let started=false;
-  firebase.auth().onAuthStateChanged(u=>{
+  const fillSaved=async()=>{try{if(window.PasswordCredential&&navigator.credentials){const c=await navigator.credentials.get({password:true,mediation:'optional'});
+    if(c&&c.password){document.getElementById('lgE').value=c.id;document.getElementById('lgP').value=c.password;return true}}}catch(e){}return false};
+  firebase.auth().onAuthStateChanged(async u=>{
    if(u){L.hidden=true;if(!started){started=true;res(fs)}}
-   else{if(started){location.reload();return}L.hidden=false;setTimeout(()=>document.getElementById('lgE').focus(),50)}
+   else{if(started){location.reload();return}L.hidden=false;
+    if(await fillSaved()&&localStorage.getItem('nwqOut')!=='1'){F.requestSubmit()}else setTimeout(()=>document.getElementById('lgE').focus(),50)}
   });
   F.onsubmit=async e=>{e.preventDefault();X.textContent='';B.disabled=true;B.textContent='عم يفوت…';
-   try{await firebase.auth().signInWithEmailAndPassword(document.getElementById('lgE').value.trim(),document.getElementById('lgP').value)}
+   try{const rem=document.getElementById('lgR').checked;
+    await firebase.auth().setPersistence(rem?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);
+    await firebase.auth().signInWithEmailAndPassword(document.getElementById('lgE').value.trim(),document.getElementById('lgP').value);
+    try{localStorage.removeItem('nwqOut')}catch(_){}
+    if(rem&&window.PasswordCredential&&navigator.credentials){try{await navigator.credentials.store(new PasswordCredential({id:document.getElementById('lgE').value.trim(),password:document.getElementById('lgP').value,name:'نواقص الصيدلية'}))}catch(_){}}}
    catch(err){const c=err&&err.code||'';X.textContent=/invalid|wrong|user-not-found/.test(c)?'الإيميل أو كلمة السر غلط':c.includes('too-many')?'محاولات كتير، استنى شوي وجرّب':c.includes('network')?'ما في اتصال، تأكد من النت والـ VPN':'ما زبط الدخول ('+c+')'}
    finally{B.disabled=false;B.textContent='دخول'}};
  }catch(e){rej(e)}
 });
-window.fbLogout=()=>{if(confirm('بدك تطلع من الحساب على هالجهاز؟'))firebase.auth().signOut()};
+window.fbLogout=()=>{if(confirm('بدك تطلع من الحساب على هالجهاز؟')){try{localStorage.setItem('nwqOut','1');navigator.credentials&&navigator.credentials.preventSilentAccess&&navigator.credentials.preventSilentAccess()}catch(e){}firebase.auth().signOut()}};
+/* sync light */
+window.syncSt={pend:0,cache:true,online:navigator.onLine};
+window.syncDraw=()=>{const el=document.getElementById('sync');if(!el)return;const s=syncSt;let k,t;
+ if(!s.online||(s.cache&&s.ready)){k='off';t=s.pend?'ما في اتصال، في '+s.pend+' تعديل رح ينبعت لما يرجع النت':'ما في اتصال، عم تشتغل على النسخة المحفوظة بالجهاز'}
+ else if(s.pend||s.cache){k='wait';t='عم يزامن…'}else{k='ok';t='متصل، وكلشي متزامن'}
+ el.className='sync '+k;el.title=t;el.setAttribute('aria-label',t)};
+addEventListener('online',()=>{syncSt.online=true;syncDraw()});addEventListener('offline',()=>{syncSt.online=false;syncDraw()});
+if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 </script>
 <script>
 {
@@ -230,10 +258,10 @@ let dragging=false,pend=false;
 function lsSave(){try{localStorage.setItem('nwq',JSON.stringify({s:[...S.values()],i:[...I.values()],w:[...W.values()],m:[...N.values()]}))}catch(e){}}
 async function put(col,obj){const m={sec:S,itm:I,wh:W,nm:N}[col];const d={...obj};m.set(d.id,d);render();
  if(local){lsSave();return}
- const {id,...body}=d;try{await db.collection(col).doc(id).set(body)}catch(e){fail(e)}}
+ const {id,...body}=d;syncSt.pend++;syncDraw();try{await db.collection(col).doc(id).set(body)}catch(e){fail(e)}finally{syncSt.pend--;syncDraw()}}
 async function del(col,id){const m={sec:S,itm:I,wh:W,nm:N}[col];m.delete(id);render();
  if(local){lsSave();return}
- try{await db.collection(col).doc(id).delete()}catch(e){fail(e)}}
+ syncSt.pend++;syncDraw();try{await db.collection(col).doc(id).delete()}catch(e){fail(e)}finally{syncSt.pend--;syncDraw()}}
 async function many(list){for(let i=0;i<list.length;i+=10)await Promise.all(list.slice(i,i+10).map(f=>f()))}
 function fail(e){toast(e&&(e.code==='quota_exceeded'||e.code==='resource-exhausted')?'امتلأت المساحة، امسح شوية واصل قديم':'ما انحفظ التعديل، جرّب مرة تانية')}
 function snapTo(m,snap){m.clear();snap.docs.forEach(d=>m.set(d.id,{id:d.id,...d.data()}))}
@@ -404,7 +432,7 @@ function bakD(){let last=0;try{last=+localStorage.getItem('nwqBak')||0}catch(e){
     try{ops.forEach(o=>o.del?MP[o.c].delete(o.id):MP[o.c].set(o.id,{...o.x}));
      if(local){lsSave()}else{const B=400;for(let i=0;i<ops.length;i+=B){toast('عم يرجّع النسخة… '+Math.min(i+B,ops.length)+' من '+ops.length);const bt=db.batch();
       ops.slice(i,i+B).forEach(o=>{const r=db.collection(o.c).doc(o.id);if(o.del)bt.delete(r);else{const {id,...body}=o.x;bt.set(r,body)}});
-      try{await bt.commit()}catch(e){okAll=false;toast('وقف الاسترجاع عند '+i+' ('+(e&&e.code||'?')+'). جرّب مرة تانية');break}}}}
+      syncSt.pend++;syncDraw();try{await bt.commit()}catch(e){syncSt.pend--;syncDraw();okAll=false;toast('وقف الاسترجاع عند '+i+' ('+(e&&e.code||'?')+'). جرّب مرة تانية');break}syncSt.pend--;syncDraw()}}}
     finally{dragging=false;pend=false}if(!S.get(cur))cur=secs().find(x=>x.k!=='I')?.id;render();if(okAll)toast('رجعت النسخة كاملة: '+j.itm.length+' عنصر')})}})}
 function renderMain(){
  const m=$('main');
@@ -633,17 +661,18 @@ function schD(){const ws=whs().filter(Boolean);
 function ready(){if(loaded)return;loaded=true;if(!S.get(cur))cur=secs().find(s=>s.k!=='I')?.id||secs()[0]?.id;render()}
 function goLocal(msg){if(db)return;local=true;try{const j=JSON.parse(localStorage.getItem('nwq')||'null');if(j){j.s.forEach(s=>S.set(s.id,s));j.i.forEach(x=>I.set(x.id,x));(j.w||[]).forEach(x=>W.set(x.id,x));(j.m||[]).forEach(x=>N.set(x.id,x))}}catch(e){}
  $('banner').innerHTML=`<div class="banner">${esc(msg)}</div>`;ready()}
+try{$('sync').onclick=()=>toast($('sync').title||'')}catch(e){}
 (async()=>{let timer;
  try{db=await window.fbReady}catch(e){db=null}
  timer=setTimeout(()=>{if(!loaded){const u=firebase.auth().currentUser;$('banner').innerHTML='<div class="banner">النواقص عم تتأخر لتوصل. تأكد من النت والـ VPN.<br><small dir="ltr">'+esc([location.protocol,u?'auth:'+u.uid.slice(0,5):'noauth',navigator.onLine?'online':'offline',fbDiag.err,fbDiag.st.join(',')||'nosnap'].join(' | '))+'</small></div>'}},15000);
  if(!db){clearTimeout(timer);return goLocal('هالنسخة شغالة بدون مزامنة: النواقص محفوظة على هالجهاز بس. ما قدر يتصل بـ Firebase. تأكد من النت والـ VPN وحدّث الصفحة.')}
  let gs=false,gi=false;
- const done=()=>{if(gs&&gi){clearTimeout(timer);$('banner').innerHTML='';ready()}};
+ const done=()=>{if(gs&&gi){clearTimeout(timer);$('banner').innerHTML='';syncSt.ready=true;syncDraw();ready()}};
  const err=e=>{clearTimeout(timer);$('banner').innerHTML='<div class="banner">ما قدرت أوصل للنواقص المحفوظة ('+esc(e&&e.code||e&&e.message||'?')+'). سكّر الصفحة وافتحها من جديد.</div>'};
- db.collection('sec').onSnapshot(s=>{fbDiag.st.push('s'+(s.metadata.fromCache?'c':'n')+s.size);snapTo(S,s);if(!s.metadata.fromCache)gs=true;done();render()},err);
+ db.collection('sec').onSnapshot({includeMetadataChanges:true},s=>{fbDiag.st.push('s'+(s.metadata.fromCache?'c':'n')+s.size);syncSt.cache=s.metadata.fromCache;syncDraw();snapTo(S,s);if(!s.metadata.fromCache||!navigator.onLine||s.size>0)gs=true;done();render()},err);
  db.collection('nm').onSnapshot(s=>{snapTo(N,s)},()=>{});
  db.collection('wh').onSnapshot(s=>{snapTo(W,s);render()},()=>{});
- db.collection('itm').onSnapshot(s=>{fbDiag.st.push('i'+(s.metadata.fromCache?'c':'n')+s.size);snapTo(I,s);if(!s.metadata.fromCache)gi=true;done();render()},err);
+ db.collection('itm').onSnapshot({includeMetadataChanges:true},s=>{fbDiag.st.push('i'+(s.metadata.fromCache?'c':'n')+s.size);snapTo(I,s);if(!s.metadata.fromCache||!navigator.onLine||s.size>0)gi=true;done();render()},err);
 })();
 }
 </script>

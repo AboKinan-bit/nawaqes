@@ -293,7 +293,8 @@ function render(){if(!loaded)return;if(dragging){pend=true;return}document.body.
  const g=document.getElementById('fAdd');if(keep&&g&&keep.sec===cur){g.n.value=keep.n;if(g.q)g.q.value=keep.q;if(keep.foc&&g[keep.foc]){const el=g[keep.foc];el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}}
 function renderNav(){
  const nOrd=[...I.values()].filter(x=>x.st==='o'&&S.get(x.s)&&S.get(x.s).k!=='D'&&S.get(x.s).k!=='N').length;
- $('nav').innerHTML=`<button class="tab maptab${cur==='#map'&&!query?' on':''}" data-tab="#map"><span>الخريطة الكاملة</span><b></b></button><button class="tab maptab${cur==='#ord'&&!query?' on':''}" data-tab="#ord"><span>الطلبيات المعلقة</span><span class="cts">${nOrd?`<b class="has o">${nOrd}</b>`:''}</span></button>`+groups(true).map(g=>{
+ const t0=new Date().setHours(0,0,0,0),nLog=logItems().filter(x=>x.c>=t0).length;
+ $('nav').innerHTML=`<button class="tab maptab${cur==='#map'&&!query?' on':''}" data-tab="#map"><span>الخريطة الكاملة</span><b></b></button><button class="tab maptab${cur==='#ord'&&!query?' on':''}" data-tab="#ord"><span>الطلبيات المعلقة</span><span class="cts">${nOrd?`<b class="has o">${nOrd}</b>`:''}</span></button><button class="tab maptab${cur==='#log'&&!query?' on':''}" data-tab="#log"><span>سجل الإضافة</span><span class="cts">${nLog?`<b title="انضاف اليوم">${nLog}</b>`:''}</span></button>`+groups(true).map(g=>{
   const tabs0=g.list.filter(s=>s.k!=='I'||itemsOf('inbox').length).map(s=>{const l=itemsOf(s.id),lst=s.k!=='N'&&s.k!=='D';
    const cn=lst?l.filter(x=>x.st==='n').length:l.filter(x=>x.st!=='g').length,co=lst?l.filter(x=>x.st==='o').length:0;
    return `<button class="tab${s.id===cur&&!query?' on':''}" data-tab="${esc(s.id)}"><span>${esc(s.n)}</span><span class="cts">${co?`<b class="has o" title="${co} بطلبية معلّقة">${co}</b>`:''}${cn?`<b class="${lst?'has':''}" title="${cn} ناقص">${cn}</b>`:''}</span></button>`}).join('');
@@ -376,6 +377,18 @@ function initSort(){
  const ul=document.querySelector('#main ul.sortable');if(ul&&!selMode)sortable(ul,'li.row',{handle:'.drag',onEnd:l=>{reorder(l.map(li=>I.get(li.dataset.id)).filter(Boolean),'itm','r').then(render)}})}
 function packCols(cols){const out=[];let st=null;const w=c=>Math.max(1,c.l.length);
  for(const c of cols){if(c.sc.u&&out.length&&c.sc.k!=='I'){out[out.length-1].push(c);st=null;continue}if(c.l.length<=2&&c.sc.k!=='I'){if(st&&st.length<4&&st.reduce((a,x)=>a+w(x),0)+w(c)<=6)st.push(c);else{st=[c];out.push(st)}}else{st=null;out.push([c])}}return out}
+/* سجل الإضافة: من وقت الإضافة المحفوظ مع كل دوا (c) */
+let logN=100;
+const logItems=()=>[...I.values()].filter(x=>x.c>1e12&&S.get(x.s)&&S.get(x.s).k!=='N').sort((a,b)=>b.c-a.c);
+function renderLog(m){const l=logItems(),t0=new Date().setHours(0,0,0,0),y=new Date(t0);y.setDate(y.getDate()-1);
+ const dk=c=>new Date(c).setHours(0,0,0,0),g=new Map(),cnt=new Map();
+ l.forEach(x=>{const k=dk(x.c);cnt.set(k,(cnt.get(k)||0)+1)});
+ l.slice(0,logN).forEach(x=>{const k=dk(x.c);if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
+ const lab=k=>(k===t0?'اليوم':k===+y?'مبارح':DAYS[new Date(k).getDay()])+' · '+new Date(k).toLocaleDateString('ar-SY',{day:'numeric',month:'numeric',year:'numeric'});
+ m.innerHTML=`<h2>سجل الإضافة</h2><p class="sub">${l.length?'الأدوية حسب وقت إضافتها، الأحدث فوق. الدوا اللي بينحذف بيختفي من السجل.':'لسا ما انضاف شي.'}</p>
+ <div class="res">${[...g].map(([k,xs])=>`<h3>${esc(lab(k))} (${cnt.get(k)})</h3><ul>${xs.map(x=>{const s=S.get(x.s),co=s.k!=='L'?coOf(x):null;
+  return `<li class="row ${esc(x.st)}"><span class="nm">${esc(x.n)}${x.qty>1?` <b class="oq">× ${esc(x.qty)}</b>`:''}<span class="coc">${esc(s.n)}</span>${co?`<span class="coc">${esc(co.n)}</span>`:''}${x.bn?`<span class="bnc">بونص ${esc(x.bn)}</span>`:''}<small>${esc([new Date(x.c).toLocaleTimeString('ar-SY',{hour:'numeric',minute:'2-digit'}),s.k==='D'?'':STN[x.st],x.q].filter(Boolean).join(' · '))}</small></span><button class="t" data-edit="${esc(x.id)}" aria-label="خيارات">⋯</button></li>`}).join('')}</ul>`).join('')}</div>
+ ${l.length>logN?`<p><button id="bLogMore">عرض أقدم (باقي ${l.length-logN})</button></p>`:''}`}
 function renderOrd(m){const l=[...I.values()].filter(x=>x.st==='o'&&S.get(x.s)&&S.get(x.s).k!=='D'&&S.get(x.s).k!=='N');
  const day=864e5,now=Date.now(),age=x=>x.so?Math.floor((now-x.so)/day):0;
  const g=new Map();l.forEach(x=>{const k=x.ow||'';if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
@@ -447,6 +460,7 @@ function renderMain(){
   m.innerHTML=`<h2>نتائج «${esc(query)}»</h2><p class="sub">${r.length} نتيجة${cos.length?` · ${cos.length} ${cos.length>1?'شركات':'شركة'}`:''}</p>${cos.length?`<div class="bar">${cos.map(s=>`<button class="chip" data-tab="${esc(s.id)}">افتح ${esc(s.n)} · ${openCount(s.id)}</button>`).join('')}</div>`:''}<div class="res">${[...by].map(([sid,l])=>`<h3>${esc(S.get(sid)?.n||'—')}</h3><ul>${l.map(x=>row(x)).join('')}</ul>`).join('')||'<p class="empty">ما في دوا ولا شركة بهالاسم. فيك تضيفو من قسم الشركة.</p>'}</div>`;return}
  if(cur==='#map')return renderMap(m);
  if(cur==='#ord')return renderOrd(m);
+ if(cur==='#log')return renderLog(m);
  const s=S.get(cur);
  const due=dueToday();const todayH=due.length?`<div class="today"><span>طلبيات اليوم (${esc(DAYS[new Date().getDay()])}):</span>${due.map(n=>{const c=secs().filter(x=>x.k==='L'&&inWh(x,n)).reduce((a,x)=>a+itemsOf(x.id).filter(i=>i.st==='n').length,0);return `<button data-ow="${esc(n)}">${esc(n)} · ${c}</button>`}).join('')}</div>`:'';
  if(!s){m.innerHTML=`<h2>ما في أقسام لسا</h2><p class="sub">جهّز الأقسام اللي اتفقنا عليها بكبسة.</p><button class="p" id="bSeed">تجهيز الأقسام</button>`;return}
@@ -611,7 +625,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,input,li[
  if(d.mf){mapF=d.mf;render();return}
  if(d.mg!==undefined){mapGot=!mapGot;render();return}
  if(d.me!==undefined){mapEmpty=!mapEmpty;render();return}
- if(d.tab){cur=d.tab;query='';$('q').value='';selMode=false;sel.clear();filt='all';render();window.scrollTo({top:0});return}
+ if(d.tab){cur=d.tab;query='';$('q').value='';selMode=false;sel.clear();filt='all';logN=100;render();window.scrollTo({top:0});return}
  if(d.cyc)return cycle(d.cyc);
  if(d.edit)return editItem(d.edit);
  if(d.f){filt=d.f;render();return}
@@ -619,6 +633,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,input,li[
  if(d.done){const x=I.get(d.done);put('itm',{...x,st:x.st==='g'?'n':'g',sg:Date.now()});return}
  if(d.back){const x=I.get(d.back);const p=S.get(x.p)?x.p:'inbox';const n={...x,s:p,st:'n',c:Date.now()};delete n.p;delete n.dz;put('itm',n);toast('رجع لـ '+(S.get(p)?.n||''));return}
  switch(t.id){
+  case 'bLogMore':logN+=200;render();break;
   case 'bNames':namesD();break;
   case 'hitNext':hitI++;mapHits(true);break;
   case 'hitPrev':hitI--;mapHits(true);break;

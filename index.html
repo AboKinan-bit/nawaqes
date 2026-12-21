@@ -111,6 +111,12 @@ body.mapmode .wrap{grid-template-columns:minmax(0,1fr);max-width:none}body.mapmo
 .mi:hover{box-shadow:inset 0 0 0 1px var(--pri)}
 .legend{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);margin-inline-start:auto}
 .lg{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--line)}.lg.o{background:var(--ord)}.lg.g{background:linear-gradient(to bottom,transparent 45%,var(--got) 45% 58%,transparent 58%)}
+.mlog{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding:8px;margin:0 0 10px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.mlog>b,.mlog>button{flex:none}.mlog>b{align-self:center;color:var(--mut);font-size:12px;padding:0 4px}
+.mlc{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;max-width:190px;min-height:44px;padding:4px 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:9px;font-size:13px;font-weight:600;line-height:1.4;text-align:start}
+.mlc span,.mlc small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlc small{font-weight:400;font-size:11.5px;color:var(--mut)}
+.mlc.o{background:var(--ord);color:var(--ordink)}.mlc.o small{color:inherit}.mlc.g span{text-decoration:line-through;color:var(--got)}
+.mi.flash{outline:3px solid #e8590c;outline-offset:-3px;background:#ffd8a8!important;color:#5c2a00!important}
 .maptab{font-weight:700;margin-bottom:6px}
 .drag{cursor:grab;color:var(--mut);padding:6px 2px;user-select:none;touch-action:none;font-size:18px;line-height:1;letter-spacing:-3px}
 .dragging{opacity:.6;background:var(--prisoft)!important;box-shadow:0 6px 18px #0003;position:relative;z-index:2}
@@ -400,7 +406,15 @@ function renderOrd(m){const l=[...I.values()].filter(x=>x.st==='o'&&S.get(x.s)&&
   return `<section class="ordg" data-ow="${esc(k)}"><div class="ordh"><div><b>${esc(k||'مستودع ما محدد')}</b><small>${items.length} دوا · أقدم طلب ${esc(ageTxt(old))}${k&&daysTxt(k)?' · أيام الطلب: '+esc(daysTxt(k)):''}</small></div>
   <div class="acts"><button data-ordcopy="${esc(k)}">نسخ للمتابعة</button><button class="p" data-ordgot="${esc(k)}">وصلت كلها</button></div></div>
   ${[...byCo].map(([cn,xs])=>`<div class="ordc">${esc(cn||'—')}</div><ul>${xs.map(x=>{const d=age(x);return `<li class="row ordr"><span class="nm">${esc(x.n)}${x.qty>1?` <b class="oq">× ${esc(x.qty)}</b>`:''}${x.bn?`<span class="bnc">بونص ${esc(x.bn)}</span>`:''}<small>${esc([x.q,'انطلب '+fmt(x.so)].filter(Boolean).join(' · '))}</small></span><span class="agep${d>=3?' late':''}">${esc(ageTxt(d))}</span><button class="p" data-ogot="${esc(x.id)}">وصل</button><button data-oback="${esc(x.id)}" title="رجّعو ناقص">إلغاء</button><button class="t" data-edit="${esc(x.id)}" aria-label="خيارات">⋯</button></li>`}).join('')}</ul>`).join('')}</section>`}).join('')}`}
-function renderMap(m){
+/* شريط آخر الإضافات فوق الخريطة */
+let mapLog=true;try{mapLog=localStorage.getItem('nwqMapLog')!=='0'}catch(e){}
+function mapLogBar(){const l=logItems();if(!l.length)return '';const t0=new Date().setHours(0,0,0,0),y=new Date(t0);y.setDate(y.getDate()-1);let last=null;
+ return `<div class="mlog" id="mlog">${l.slice(0,40).map(x=>{const k=new Date(x.c).setHours(0,0,0,0),h=k!==last?`<b>${k===t0?'اليوم':k===+y?'مبارح':esc(fmt(k))}</b>`:'';last=k;
+  return h+`<button class="mlc ${esc(x.st)}" data-ml="${esc(x.id)}" title="${esc(x.n)}"><span>${esc(x.n)}</span><small>${esc(S.get(x.s).n)} · ${esc(new Date(x.c).toLocaleTimeString('ar-SY',{hour:'numeric',minute:'2-digit'}))}</small></button>`}).join('')}<button data-tab="#log">السجل كامل</button></div>`}
+let flT=0;function mapGo(id){const x=I.get(id);if(!x)return;const f=()=>[...document.querySelectorAll('.mi[data-mi]')].find(e=>e.dataset.mi===id);
+ let li=f();if(!li){mapF='all';if(x.st==='g')mapGot=true;render();li=f()}if(!li)return;
+ document.querySelectorAll('.mi.flash').forEach(e=>e.classList.remove('flash'));li.classList.add('flash');li.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});clearTimeout(flT);flT=setTimeout(()=>li.classList.remove('flash'),3500)}
+function renderMap(m){const mls=$('mlog')?.scrollLeft||0;
  const all=[...I.values()];const cnt=k=>all.filter(x=>x.st===k&&S.get(x.s)&&S.get(x.s).k!=='N'&&S.get(x.s)?.k!=='D'&&x.s!=='inbox').length;
  const dead=itemsOf('dead').length,inbox=itemsOf('inbox').length;
  const cols=[];const seen=new Set();
@@ -411,13 +425,15 @@ function renderMap(m){
  if(inbox&&mapF==='all')cols.push({sc:S.get('inbox'),l:itemsOf('inbox').filter(x=>mapGot||x.st!=='g').sort((a,b)=>rk(a)-rk(b))});
  m.innerHTML=`<div class="mtop"><h2>كل النواقص</h2><div class="mfind"><input id="mapQ" type="search" placeholder="دوّر عن دوا أو شركة… (Ctrl+F)" value="${esc(mapQ)}" autocomplete="off"><span id="hitN" class="note"></span><button id="hitPrev" aria-label="السابق">▲</button><button id="hitNext" aria-label="التالي">▼</button></div><button id="bBack">رجوع للأقسام</button></div><p class="sub">${cnt('n')} ناقص · ${cnt('o')} انطلب · ${dead} ميت${inbox?' · '+inbox+' بانتظار التصنيف':''}</p>
  <div class="bar">${[['all','الكل'],['n','ناقص بس'],['o','انطلب بس']].map(([k,t])=>`<button class="chip${mapF===k?' on':''}" data-mf="${k}">${t}</button>`).join('')}
- <button class="chip${mapGot?' on':''}" data-mg>الواصل</button><button class="chip${mapEmpty?' on':''}" data-me>الشركات الفاضية</button>
+ <button class="chip${mapGot?' on':''}" data-mg>الواصل</button><button class="chip${mapEmpty?' on':''}" data-me>الشركات الفاضية</button><button class="chip${mapLog?' on':''}" id="bMapLog" aria-pressed="${mapLog}">سجل الإضافة</button>
  <span class="legend"><i class="lg n"></i>ناقص <i class="lg o"></i>انطلب <i class="lg g"></i>وصل</span></div>
+ ${mapLog?mapLogBar():''}
  <p class="note" style="margin:0 0 8px">اكبس على الدوا لتظللو، أو اكبس واسحب لتظلل كذا دوا (عالموبايل: اضغط مطوّل واسحب). لتغيّر الترتيب أو تنقل: ظلّل الدوا وبعدين اسحبو لمحلو بنفس العمود أو بعمود شركة تانية (عالموبايل: اضغط مطوّل عالمظلل واسحب)، وبيبينلك خط أزرق وين رح ينحط. ✓ تم الطلب · ✕ حذف · كبستين على الدوا للتعديل · ⋮⋮ براس العمود لتنقلو (فلّتو على راس عمود ليصير جنبو، أو تحت راسو ليصير تحتو).</p>
  <div class="sheet"><div class="sgrid" id="sgrid">${packCols(cols).map(p=>'<div class="cell">'+p.map(({sc,l})=>{const ws=sc.k==='L'?wsOf(sc).join('، '):(sc.k==='N'?'ملاحظات':sc.k==='D'?'مقطوعة':sc.k==='Y'?'اليوم':'من الإكسل');
   return `<section class="mcol k${sc.k}" data-sid="${esc(sc.id)}"><div class="mh">${sc.k!=='I'?'<span class="mdrag" title="اسحب لتنقل العمود" aria-hidden="true">⋮⋮</span>':''}<button class="mhb" data-tab="${esc(sc.id)}"><b>${esc(sc.n)}</b><small>${esc(ws||'بدون مستودع')}${l.length?' · '+l.length:''}</small></button></div>
   <ul>${l.map(x=>`<li class="mi ${sc.k==='D'?'d':x.st}${sel.has(x.id)?' msel':''}" data-mi="${esc(x.id)}"><span class="mn">${esc(x.n)}${x.qty>1||x.bn?`<i class="mq">${esc(qtxt(x).trim())}</i>`:''}${sc.k!=='L'&&sc.k!=='N'&&sc.k!=='D'&&coOf(x)?`<small>${esc(coOf(x).n)}</small>`:''}${x.st==='o'&&x.ow?`<small>${esc(x.ow)}</small>`:''}${sc.k==='D'&&S.get(x.p)?`<small>${esc(S.get(x.p).n)}</small>`:''}</span><span class="mact">${sc.k!=='N'&&sc.k!=='D'&&x.st!=='g'?`<button class="mok${x.st==='o'?' on':''}" data-ok="${esc(x.id)}" title="${x.st==='o'?'إلغاء الطلب':'تم الطلب'}" aria-label="${x.st==='o'?'إلغاء الطلب':'تم الطلب'}">✓</button>`:''}<button class="mx" data-x="${esc(x.id)}" title="حذف" aria-label="حذف">✕</button></span></li>`).join('')||'<li class="mi e">ما في شي</li>'}</ul></section>`}).join('')+'</div>').join('')||'<p class="empty">ما في نواقص 👌</p>'}</div></div>
  ${sel.size?`<div class="sel"><span>${sel.size} محدد</span>${sel.size===1?'<button id="bEd1">تعديل</button>':''}${owSel()}<button id="bOrd">انطلب</button><button id="bGot">وصل</button><button id="bNeed">رجّع ناقص</button><select id="selTo" aria-label="نقل إلى">${secs().filter(t=>t.k!=='I').map(t=>`<option value="${esc(t.id)}">${esc(t.n)}</option>`).join('')}</select><button id="bMove">نقل</button><button id="bDel" class="x" style="background:var(--bg)">حذف</button><button id="bClrSel">إلغاء التحديد</button></div>`:''}`;
+ if(mls&&$('mlog'))$('mlog').scrollLeft=mls;
 }
 function mapHits(jump){const q=norm(mapQ);const lis=[...document.querySelectorAll('.mi[data-mi]')];let hits=[];
  lis.forEach(li=>{const x=I.get(li.dataset.mi);const h=!!q&&!!x&&(norm(x.n).includes(q)||norm(S.get(x.s)?.n).includes(q)||norm(coOf(x)?.n).includes(q));li.classList.toggle('hit',h);li.classList.remove('hitcur');if(h)hits.push(li)});
@@ -622,6 +638,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,input,li[
  if(d.ordcopy!==undefined){const k=d.ordcopy;const l=[...I.values()].filter(x=>x.st==='o'&&(x.ow||'')===k&&S.get(x.s)&&S.get(x.s).k!=='D'&&S.get(x.s).k!=='N');const txt='متابعة طلبية'+(k?' '+k:'')+'\n\n'+l.map(x=>'- '+x.n+qtxt(x)+' (انطلب '+fmt(x.so)+')').join('\n');navigator.clipboard.writeText(txt).then(()=>toast('انتسخت الطلبية'),()=>toast('ما قدرت انسخ'));return}
  if(d.ok){const x=I.get(d.ok);if(!x)return;const n=setSt(x,x.st==='o'?'n':'o');put('itm',n);toast((n.st==='o'?'انطلب: ':'انلغى الطلب: ')+x.n,()=>put('itm',x));return}
  if(d.x){const x=I.get(d.x);if(x){sel.delete(x.id);remove(x)}return}
+ if(d.ml){mapGo(d.ml);return}
  if(d.mf){mapF=d.mf;render();return}
  if(d.mg!==undefined){mapGot=!mapGot;render();return}
  if(d.me!==undefined){mapEmpty=!mapEmpty;render();return}
@@ -633,6 +650,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,input,li[
  if(d.done){const x=I.get(d.done);put('itm',{...x,st:x.st==='g'?'n':'g',sg:Date.now()});return}
  if(d.back){const x=I.get(d.back);const p=S.get(x.p)?x.p:'inbox';const n={...x,s:p,st:'n',c:Date.now()};delete n.p;delete n.dz;put('itm',n);toast('رجع لـ '+(S.get(p)?.n||''));return}
  switch(t.id){
+  case 'bMapLog':mapLog=!mapLog;try{localStorage.setItem('nwqMapLog',mapLog?'1':'0')}catch(e){}render();break;
   case 'bLogMore':logN+=200;render();break;
   case 'bNames':namesD();break;
   case 'hitNext':hitI++;mapHits(true);break;

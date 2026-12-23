@@ -124,7 +124,9 @@ body.mapmode .wrap{grid-template-columns:minmax(0,1fr);max-width:none}body.mapmo
 .qwarn{margin:0;background:var(--ord);color:var(--ordink);border-radius:10px;padding:8px 10px;font-size:14px}.qwarn .t{min-height:30px;color:var(--ordink);text-decoration:underline}
 .coc{display:inline-block;margin-inline-start:8px;font-size:12px;font-weight:600;background:var(--prisoft);color:var(--pri);border-radius:20px;padding:1px 9px;vertical-align:middle}
 header button{display:inline-flex;align-items:center;gap:6px}header button .hi{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.hi.c-inv{color:light-dark(#c2410c,#fdba74)}.hi.c-ord{color:light-dark(#15803d,#86efac)}.hi.c-sch{color:light-dark(#7c3aed,#c4b5fd)}.hi.c-bak{color:light-dark(#0e7490,#67e8f9)}.hi.c-mgr{color:light-dark(#475569,#cbd5e1)}
+.hi.c-inv{color:light-dark(#c2410c,#fdba74)}.hi.c-ord{color:light-dark(#15803d,#86efac)}.hi.c-snd{color:light-dark(#0369a1,#7dd3fc)}.fdrop{display:grid;gap:4px;justify-items:center;text-align:center;border:2px dashed var(--pri);border-radius:14px;padding:22px 14px;background:var(--prisoft);cursor:pointer}.fdrop b{color:var(--pri)}.fdrop.on{outline:3px solid var(--pri)}.fdrop:focus-within{outline:3px solid var(--pri);outline-offset:2px}.fdrop input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.fl{list-style:none;margin:0;padding:0}.fl li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.fl .fn{flex:1;overflow-wrap:anywhere}.fl small{color:var(--mut);display:block}.fl .ok{color:light-dark(#15803d,#86efac)}.fl .no{color:var(--bad)}
+.hi.c-sch{color:light-dark(#7c3aed,#c4b5fd)}.hi.c-bak{color:light-dark(#0e7490,#67e8f9)}.hi.c-mgr{color:light-dark(#475569,#cbd5e1)}
 header .qadd{background:var(--pri);color:var(--card);border-color:var(--pri);font-weight:600}
 .ordg{border:1px solid var(--line);border-radius:14px;background:var(--card);margin:0 0 16px;overflow:hidden}
 .ordh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--prisoft)}.ordh b{font-size:17px;color:var(--pri)}.ordh small{display:block;color:var(--mut);font-size:13px}
@@ -175,6 +177,7 @@ textarea{min-height:180px;resize:vertical;line-height:1.7}
  <button id="bQuick" class="qadd"><svg class="hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ناقص جديد</button>
  <button id="bInv"><svg class="hi c-inv" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/></svg>فرق جرد</button>
  <button id="bOrder"><svg class="hi c-ord" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2zM14 9h4l3 3v4h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg>طلبية مستودع</button>
+ <button id="bSend" title="ابعت ملف أو فاتورة لتيليغرامك"><svg class="hi c-snd" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg>إرسال ملف</button>
  <button id="bSch"><svg class="hi c-sch" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>مواعيد الطلب</button>
  <button id="bTheme" aria-label="الوضع الفاتح أو الداكن" title="فاتح / داكن"></button>
  <button id="bBak"><svg class="hi c-bak" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>نسخة احتياطية</button>
@@ -688,6 +691,46 @@ function invD(){const s=secs().find(x=>x.k==='N'&&norm(x.n).includes(norm('فر�
    f.onsubmit=e=>{e.preventDefault();const n=f.n.value.trim();if(!n)return;addItem(s.id,n,'');toast('انسجّل بفروقات الجرد');draw()};
    b.querySelector('#invGo').onclick=()=>{closeD();cur=s.id;query='';$('q').value='';render();window.scrollTo({top:0})}})};draw()}
 $('bInv').onclick=invD;
+/* ---------- إرسال ملف لتيليغرام (نفس بوت أبو كنان) ---------- */
+let SF=[],sfBusy=false,sfNote='',sfErr='';const SFT='إرسال ملف لتيليغرامي',SFMAX=50*1024*1024;
+const fsz=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+async function tgCfg(){const u=firebase.auth().currentUser;if(!db||!u)throw{m:'لازم تكون مسجّل دخول ومتصل بالنت'};
+ let s;try{s=await db.collection('abokinan/users/'+u.uid).doc('tg').get()}catch(e){throw{m:'ما قدرت أوصل لإعدادات البوت. تأكد من النت والـ VPN'}}
+ let d=s.exists?s.data():null;if(d&&typeof d._j==='string')d=JSON.parse(d._j);
+ if(!d||!d.tok)throw{m:'البوت مو مربوط. افتح برنامج أبو كنان ← الإعدادات ← بوت تيليغرام، وحط التوكن هونيك'};
+ if(!d.chat)throw{m:'محادثتك مو مربوطة. ابعت أي رسالة للبوت من تيليغرام، وافتح أبو كنان مرة لينربط، وارجع جرّب'};return d}
+async function tgSendFile(c,f,cap){const fd=new FormData();fd.append('chat_id',String(c.chat));if(cap)fd.append('caption',cap.slice(0,1000));fd.append('document',f,f.name);
+ let r;const ac=new AbortController(),t=setTimeout(()=>ac.abort(),300000);
+ try{r=await fetch('https://api.telegram.org/bot'+c.tok+'/sendDocument',{method:'POST',body:fd,signal:ac.signal})}catch(e){throw{m:'انقطع الاتصال. شوف تيليغرام قبل ما تعيد، بلكي وصل'}}finally{clearTimeout(t)}
+ let j=null;try{j=await r.json()}catch(e){}if(j&&j.ok)return;const k=j&&j.error_code||r.status;
+ throw{m:k===401||k===404?'توكن البوت غلط أو تغيّر، بدّلو من أبو كنان':k===403?'البوت محظور عندك بتيليغرام، افتحو واكبس Start':k===413?'الملف أكبر من المسموح':k===429?'تيليغرام طلب نستنى شوي، جرّب بعد دقيقة':'تيليغرام رفض الملف ('+k+')'}}
+function sfAdd(l){if(sfBusy){toast('استنى ليخلص الإرسال');return}sfErr='';if(SF.length&&SF.every(x=>x.st==='ok')){SF=[];sfNote=''}
+ [...l].forEach(f=>{if(!SF.some(x=>x.st!=='ok'&&x.f.name===f.name&&x.f.size===f.size&&x.f.lastModified===f.lastModified))SF.push({f,st:f.size>SFMAX?'big':f.size?'':'nul'})});sendD()}
+function sendD(){const go=SF.filter(x=>!x.st||x.st==='no'),busy=sfBusy;
+ dialog(SFT,`<label class="fdrop" id="sfZ"><b>اسحب الفاتورة لهون، أو اكبس لتختارها</b><span class="note">أو انسخ الملف واعمل Ctrl+V. لحد 50 ميغا.</span><input type="file" id="sfF" multiple ${busy?'disabled':''}></label>
+ ${SF.length?`<ul class="fl">${SF.map((x,i)=>`<li><span class="fn"><bdi>${esc(x.f.name)}</bdi><small class="${x.st==='ok'?'ok':x.st&&x.st!=='up'?'no':''}">${x.st==='ok'?'✓ وصل لتيليغرامك':x.st==='up'?'عم ينبعت…':x.st==='no'?esc(x.m):x.st==='big'?'أكبر من 50 ميغا، ما بينبعت':x.st==='nul'?'الملف فاضي':fsz(x.f.size)}</small></span>${busy||x.st==='ok'?'':`<button class="x" data-rm="${i}" aria-label="شيل الملف">✕</button>`}</li>`).join('')}</ul>`:''}
+ <label>لمين؟ أو ملاحظة (اختياري)<input id="sfN" autocomplete="off" maxlength="300" placeholder="مثلاً: فاتورة أبو أحمد" value="${esc(sfNote)}" ${busy?'disabled':''}></label>
+ ${sfErr?`<p class="note" role="alert" style="margin:0;color:var(--bad)">${esc(sfErr)}</p>`:''}
+ <div class="acts"><button class="p" id="sfGo" ${busy||!go.length?'disabled style="opacity:.55"':''}>${busy?'عم يبعت…':go.length>1?'ابعت '+go.length+' ملفات':'ابعت لتيليغرامي'}</button><button type="button" data-close>إغلاق</button></div>
+ <p class="note" style="margin:0">بيوصلك الملف من البوت على تيليغرام، ومن هونيك بتحوّلو للزبون.</p>`,b=>{
+  const z=b.querySelector('#sfZ');z.ondragenter=z.ondragover=()=>z.classList.add('on');z.ondragleave=()=>z.classList.remove('on');
+  b.querySelector('#sfF').onchange=e=>{if(e.target.files.length)sfAdd(e.target.files)};
+  const n=b.querySelector('#sfN');n.oninput=()=>{sfNote=n.value};n.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.querySelector('#sfGo').click()}};
+  b.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{SF.splice(+x.dataset.rm,1);sendD()});
+  b.querySelector('#sfGo').onclick=sfSend})}
+const sfDraw=()=>{if($('dlg').open&&$('dT').textContent===SFT)sendD()};
+async function sfSend(){if(sfBusy)return;const q=SF.filter(x=>!x.st||x.st==='no');if(!q.length)return;
+ if(!navigator.onLine){sfErr='ما في نت';sfDraw();return}
+ sfBusy=true;sfErr='';const cap=sfNote.trim();let ok=0;q[0].st='up';sfDraw();
+ try{const c=await tgCfg();for(const x of q){x.st='up';sfDraw();try{await tgSendFile(c,x.f,cap);x.st='ok';ok++}catch(e){x.st='no';x.m=e.m||'ما انبعت'}}}
+ catch(e){q[0].st='';sfErr=e.m||'صار خطأ، جرّب مرة تانية'}
+ finally{sfBusy=false;sfDraw();toast(ok===q.length?(ok>1?'وصلوا '+ok+' ملفات لتيليغرامك':'وصل الملف لتيليغرامك'):ok?'وصل '+ok+' من '+q.length:'ما انبعت الملف')}}
+$('bSend').onclick=()=>{if(!sfBusy&&SF.length&&SF.every(x=>x.st==='ok')){SF=[];sfNote=''}sfErr='';sendD()};
+const hasF=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+const sfHere=()=>loaded&&$('login').hidden&&(!$('dlg').open||$('dT').textContent===SFT);
+addEventListener('dragover',e=>{if(!hasF(e)||e.target.closest?.('input[type=file]'))return;e.preventDefault();e.dataTransfer.dropEffect=sfHere()?'copy':'none'});
+addEventListener('drop',e=>{if(!hasF(e)||e.target.closest?.('input[type=file]'))return;e.preventDefault();if(sfHere()&&e.dataTransfer.files.length)sfAdd(e.dataTransfer.files)});
+addEventListener('paste',e=>{const l=e.clipboardData&&e.clipboardData.files;if(l&&l.length&&sfHere()&&!e.clipboardData.getData('text/plain')){e.preventDefault();sfAdd(l)}});
 $('bOrder').onclick=()=>orderD();$('bQuick').onclick=()=>quickD();$('bBak').onclick=bakD;$('bSch').onclick=schD;
 function schD(){const ws=whs().filter(Boolean);
  dialog('مواعيد الطلب',ws.length?`<p class="note" style="margin:0">علّم الأيام اللي بتطلب فيها من كل مستودع. باليوم المحدد بتطلعلك الطلبية فوق القائمة.</p>${ws.map(n=>{const w=sched(n)||{};const d=w.d||[];return `<div class="sch" data-w="${esc(n)}"><b>${esc(n)}</b><div class="dchips">${DORD.map(i=>`<button class="chip${d.includes(i)?' on':''}" data-day="${i}" aria-pressed="${d.includes(i)}">${DAYS[i].replace('ال','')}</button>`).join('')}</div><input data-t value="${esc(w.t||'')}" placeholder="ملاحظة: كل أسبوعين، قبل الساعة 12، رقم المندوب…"></div>`}).join('')}`:'<p style="margin:0">لسا ما في مستودعات. اكتب اسم المستودع جنب كل شركة من «الأقسام والمستودعات»، وبعدين ارجع لهون.</p>',b=>{
